@@ -1,5 +1,5 @@
 CXX      ?= g++
-CXXFLAGS := -std=c++20 -Wall -Wextra -fanalyzer -MMD -MP -g
+CXXFLAGS := -std=c++23 -Wall -Wextra -fanalyzer -MMD -MP -g
 LDFLAGS  :=
 
 TARGET   := $(notdir $(CURDIR))

@@ -23,7 +23,7 @@ SRCS     := $(wildcard *.cpp)
 OBJS     := $(SRCS:.cpp=.o)
 DEPS     := $(OBJS:.o=.d)
 
-.PHONY: all clean run
+.PHONY: all clean clena run
 
 all: $(TARGET)
 
@@ -37,6 +37,8 @@ run: all
 	./$(TARGET)
 
 clean:
+	rm -f $(TARGET) $(OBJS) $(DEPS)
+clena:
 	rm -f $(TARGET) $(OBJS) $(DEPS)
 
 -include $(DEPS)
