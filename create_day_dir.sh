@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-if [ $# -ne 1 ]; then
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+if [ $# -ne 1 ] || [[ ! "$1" =~ ^[0-9]{2}$ ]]; then
   echo "$0 <day in number>"
-  echo "example: "
+  echo "example:"
   echo "$0 04"
   exit 1
 fi
 
-mkdir -p "$1" "$1/first" "$1/second"
+mkdir -p "$1/first" "$1/second"
+touch "$1/input.txt"
 
 cat > "$1/Makefile" << 'EOF'
 CXX      ?= g++
@@ -26,7 +31,7 @@ $(TARGET): $(OBJS)
 	$(CXX) $(LDFLAGS) $^ -o $@
 
 %.o: %.cpp
-	bear -- $(CXX) $(CXXFLAGS) -c $< -o $@
+	bear --append -- $(CXX) $(CXXFLAGS) -c $< -o $@
 
 run: all
 	./$(TARGET)
@@ -37,29 +42,33 @@ clean:
 -include $(DEPS)
 EOF
 
-ln -s -f ../input.txt "$1/first"/input.txt
-ln -s -f ../Makefile "$1/first"/Makefile
-ln -s -f ../input.txt "$1/second"/input.txt
-ln -s -f ../Makefile "$1/second"/Makefile
+ln -sfn ../input.txt "$1/first/input.txt"
+ln -sfn ../Makefile "$1/first/Makefile"
+ln -sfn ../input.txt "$1/second/input.txt"
+ln -sfn ../Makefile "$1/second/Makefile"
 
-cat > "$1/first/main.cpp" << 'EOF'
+for part in first second; do
+  if [ ! -e "$1/$part/main.cpp" ]; then
+    cat > "$1/$part/main.cpp" << 'EOF'
 #include <algorithm>
 #include <cassert>
 #include <complex>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <ostream>
 #include <sstream>
-#include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
-int main(void){
+int main(void) {
   std::ifstream file("input.txt", std::ios::binary);
   return 0;
 }
 EOF
+  fi
+done
