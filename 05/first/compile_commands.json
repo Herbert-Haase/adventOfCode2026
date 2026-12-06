@@ -1,0 +1,21 @@
+[
+  {
+    "file": "main.cpp",
+    "arguments": [
+      "g++",
+      "-std=c++20",
+      "-Wall",
+      "-Wextra",
+      "-fanalyzer",
+      "-MMD",
+      "-MP",
+      "-g",
+      "-c",
+      "main.cpp",
+      "-o",
+      "main.o"
+    ],
+    "directory": "/home/herbert/Projects/adventOfCode2026/05/first",
+    "output": "main.o"
+  }
+]
