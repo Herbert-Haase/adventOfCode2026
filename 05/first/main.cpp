@@ -2,16 +2,20 @@
 #include <cassert>
 #include <cmath>
 #include <complex>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <optional>
 #include <ostream>
+#include <span>
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -23,44 +27,158 @@ using std::string;
 //  0     1    2       3      4      5   6   7    8
 // [*7] [*8] [bksp] [0->1] [1->9] [oct] [8] [/2] [9]
 
-int append(int a, int b);
-int multi(int a, int b);
-int divide(int a, int b);
-int replace(int base, int int_from, int int_to);
+// set von intermediate and end values
+// chains std::vector<int> val(0,999) e.g. 0 -[9]-> 9 -[bksp]->0
+
+// forbid [bksp] on single digit, [oct] on x<8, [1->9] on numbers without 1,
+// [0->1] on numbers without 0,
+
+// Muss mit [9] oder [8] anfangen.
+// als nächstes alles außer: [bksp], [0->1], [0->9]
+// also [*7], [*8], [oct], [/2],
+
+std::function<int(int)> append(int op);
+std::function<int(int)> multi(int A);
+std::function<int(int)> divide(int A);
+std::function<int(int)> replace(int A, int B);
 int oct(int a);
 int bksp(int a);
 
+void printSet(const auto &set);
+
+bool next_variation_with_repetition(std::vector<std::size_t> &idx,
+                                    std::size_t n)
+{
+  if (n == 0 || idx.empty())
+  {
+    return false;
+  }
+  for (std::size_t i = idx.size(); i-- > 0;)
+  {
+    if (++idx[i] < n)
+    {
+      return true;
+    }
+    idx[i] = 0;
+  }
+  return false;
+}
+
+template <typename T>
+void for_each_variation_with_repetition(std::span<const T> alphabet,
+                                        std::size_t k, auto &&callback)
+{
+  if (k > 0 && alphabet.empty())
+  {
+    return;
+  }
+
+  std::vector<std::size_t> idx(k, 0);
+  std::vector<T> current(k);
+
+  do
+  {
+    for (std::size_t i = 0; i < k; ++i)
+    {
+      current[i] = alphabet[idx[i]];
+    }
+    callback(std::span<const T>(current));
+  } while (next_variation_with_repetition(idx, alphabet.size()));
+}
+
 int main(void)
 {
+  std::unordered_set<int> val{};
+  //  0     1    2       3      4      5   6   7    8
+  // [*7] [*8] [bksp] [0->1] [1->9] [oct] [8] [/2] [9]
+  std::vector<std::function<int(int)>> ops{
+      multi(7), multi(8),  bksp,      replace(0, 1), replace(1, 9),
+      oct,      append(8), divide(2), append(9)};
   // std::ifstream file("input.txt", std::ios::binary);
   // for (string instr; std::getline(file, instr, ' ');)
   // {
   // }
-  cout << "bksp(25) is: " << bksp(25) << "bksp(2) is: " << bksp(2) << "\n";
+  // cout << "bksp(99) is: " << oct(99) /*<< "bksp(2) is: " << bksp(2)*/<< "\n";
+  auto append_8 = append(8);
+  auto append_9 = append(9);
+  auto replace_01 = replace(0, 1);
+  // const std::vector<char> alphabet = {'a', 'b', 'c'};
+  //   const std::size_t k = 2; // Generates n^k = 3^2 = 9 variations
+
+  for_each_variation_with_repetition<std::function<int(int)>>(
+      ops, 2,
+      [&append_8, &append_9, &replace_01,
+       &val](std::span<const std::function<int(int)>> v)
+      {
+        for (auto &startf : {append_9, append_8, replace_01})
+        {
+          int base = 0;
+          base = startf(base);
+          for (auto &func : v)
+          {
+            base = func(base);
+            val.insert(base);
+          }
+        }
+      });
+
+  int sum = 0;
+  for (auto &e : val)
+  {
+    sum += e;
+  }
+  // printSet(val);
+  std::cout << "sum: " << sum << '\n';
   return 0;
 }
 
-int append(int a, int b) { return 10 * a + b; }
-int multi(int a, int b) { return a * b; }
-int divide(int a, int b)
+/*
+ * [A]
+ * */
+std::function<int(int)> append(int A)
 {
-  if (a == 0)
-    return 0;
-  return scast<int>(a / b);
+  return [A](int a) { return 10 * a + A; };
 }
-int replace(int base, int int_from, int int_to)
+
+/*
+ * [*A]
+ * */
+std::function<int(int)> multi(int A)
 {
-  string str = std::to_string(base);
-  string from = std::to_string(int_from);
-  string to = std::to_string(int_to);
-  size_t start = 0;
-  while ((start = str.find(from, start)) != string::npos)
+  return [A](int a) { return a * A; };
+}
+/*
+ * [/A]
+ * */
+std::function<int(int)> divide(int A)
+{
+  return [A](int a)
   {
-    str.replace(start, from.length(), to);
-    start += to.length();
-  }
-  return std::stoi(str);
+    if (a == 0)
+      return 0;
+    return scast<int>(a / A);
+  };
 }
+/*
+ * [A->B]
+ */
+std::function<int(int)> replace(int A, int B)
+{
+  return [A, B](int base)
+  {
+    string str = std::to_string(base);
+    string from = std::to_string(A);
+    string to = std::to_string(B);
+    size_t start = 0;
+    while ((start = str.find(from, start)) != string::npos)
+    {
+      str.replace(start, from.length(), to);
+      start += to.length();
+    }
+    return std::stoi(str);
+  };
+}
+
 int oct(int a)
 {
   int NUM = 8;
@@ -84,3 +202,10 @@ int oct(int a)
   return result;
 }
 int bksp(int a) { return scast<int>(a / 10); }
+
+void printSet(const auto &set)
+{
+  for (const auto &elem : set)
+    std::cout << elem << ' ';
+  std::cout << '\n';
+}
